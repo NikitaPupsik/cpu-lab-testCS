@@ -1,0 +1,56 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    ports:
+      - "${MQTT_IP}:${MQTT_PORT}:1883"
+    environment:
+      PUBLISHER_PASSWORD: ${PUBLISHER_PASSWORD}
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD}
+    volumes:
+      - ./broker:/run/project:ro
+      - mqtt_data:/mosquitto/data
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -o mosquitto -g mosquitto -m 644 /run/project/mosquitto.conf /mosquitto/config/mosquitto.conf
+        install -o mosquitto -g mosquitto -m 600 /run/project/acl /mosquitto/config/acl
+        umask 077
+        mosquitto_passwd -b -c /mosquitto/config/passwords publisher "$$PUBLISHER_PASSWORD"
+        mosquitto_passwd -b /mosquitto/config/passwords collector "$$COLLECTOR_PASSWORD"
+        chown mosquitto:mosquitto /mosquitto/config/passwords /mosquitto/data
+        exec mosquitto -c /mosquitto/config/mosquitto.conf
+
+  mysql:
+    build: ./mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: cpu_monitor
+      MYSQL_USER: collector
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  collector:
+    build: ./collector
+    init: true
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    environment:
+      COLLECTOR_PASSWORD: ${COLLECTOR_PASSWORD}
+      MYSQL_PWD: ${MYSQL_PASSWORD}
+
+volumes:
+  mqtt_data:
+  mysql_data:

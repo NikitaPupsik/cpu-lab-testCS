@@ -1,0 +1,5 @@
+user publisher
+topic write classroom/random
+
+user collector
+topic read classroom/random

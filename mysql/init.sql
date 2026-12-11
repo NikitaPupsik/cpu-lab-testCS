@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS random_measurements (
+  measured_at DATETIME PRIMARY KEY,
+  random_value TINYINT UNSIGNED NOT NULL CHECK (random_value BETWEEN 1 AND 100),
+  received_at DATETIME(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6))
+);
